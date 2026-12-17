@@ -1,0 +1,1149 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>QuickStudy — Interactive Syllabus & Notes Tracker</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    },
+                    colors: {
+                        brand: {
+                            50: '#eef2ff',
+                            100: '#e0e7ff',
+                            500: '#6366f1',
+                            600: '#4f46e5',
+                            700: '#4338ca',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+</head>
+<body class="bg-slate-50 text-slate-800 font-sans antialiased min-h-screen flex flex-col" style="visibility:hidden">
+
+    <!-- Top Navigation Bar -->
+    <header class="bg-white border-b border-slate-200 sticky top-0 z-30">
+        <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
+            <!-- Brand -->
+            <div class="flex items-center gap-2.5">
+                <div class="w-9 h-9 rounded-xl bg-brand-600 text-white flex items-center justify-center shadow-sm">
+                    <i data-lucide="book-open-check" class="w-5 h-5"></i>
+                </div>
+                <div>
+                    <h1 class="font-bold text-lg text-slate-900 tracking-tight leading-none">QuickStudy</h1>
+                    <p class="text-xs text-slate-500 mt-0.5 hidden sm:block">Smart Syllabus & Quick-Notes Tracker</p>
+                </div>
+            </div>
+
+            <!-- Course Selector & Actions -->
+            <div class="flex items-center gap-2 sm:gap-3">
+                <div class="relative">
+                    <select id="courseSelect" class="appearance-none bg-slate-100 hover:bg-slate-200/70 transition-colors text-slate-800 text-sm font-medium rounded-xl pl-3.5 pr-9 py-2 border border-slate-200 focus:outline-none focus:ring-2 focus:ring-brand-500 cursor-pointer max-w-[160px] sm:max-w-[240px] truncate">
+                        <option value="">Loading courses...</option>
+                    </select>
+                    <i data-lucide="chevron-down" class="w-4 h-4 text-slate-500 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+                </div>
+
+                <button id="signOutBtn" class="hidden text-xs sm:text-sm font-medium text-slate-600 hover:text-rose-600 px-2 py-2">Sign out</button>
+                <button id="openImporterBtn" class="inline-flex items-center gap-1.5 bg-brand-600 hover:bg-brand-700 text-white text-sm font-medium px-3.5 py-2 rounded-xl shadow-sm transition-all cursor-pointer">
+                    <i data-lucide="plus" class="w-4 h-4"></i>
+                    <span class="hidden sm:inline">Import Syllabus</span>
+                    <span class="sm:hidden">Import</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Sync Status Banner -->
+    <div id="syncBanner" class="bg-slate-100/80 border-b border-slate-200/80 py-1.5 px-4 text-xs text-slate-500">
+        <div class="max-w-6xl mx-auto flex items-center justify-between">
+            <div class="flex items-center gap-2">
+                <span id="syncDot" class="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span>
+                <span id="syncText">Connecting to cloud workspace...</span>
+            </div>
+            <div class="hidden sm:flex items-center gap-1.5 text-slate-400">
+                <span>Session ID:</span>
+                <code id="userIdDisplay" class="bg-white px-1.5 py-0.5 rounded border border-slate-200 text-slate-600 font-mono text-[11px]">...</code>
+            </div>
+        </div>
+    </div>
+
+    <!-- Main Workspace -->
+    <main id="mainWorkspace" class="hidden flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
+        
+        <!-- Loading State -->
+        <div id="loadingState" class="py-20 text-center">
+            <div class="inline-flex items-center justify-center w-12 h-12 rounded-2xl bg-brand-50 text-brand-600 mb-3">
+                <i data-lucide="loader-2" class="w-6 h-6 animate-spin"></i>
+            </div>
+            <h2 class="text-base font-semibold text-slate-800">Syncing your study workspace...</h2>
+            <p class="text-sm text-slate-500 mt-1">Retrieving your saved syllabus modules and notes.</p>
+        </div>
+
+        <!-- Empty State (Shown if user deletes all courses) -->
+        <div id="emptyState" class="hidden py-16 text-center bg-white rounded-2xl border border-slate-200 shadow-sm p-6">
+            <div class="inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-brand-50 text-brand-600 mb-4">
+                <i data-lucide="file-text" class="w-7 h-7"></i>
+            </div>
+            <h2 class="text-xl font-bold text-slate-900">No Syllabus Loaded Yet</h2>
+            <p class="text-sm text-slate-500 max-w-md mx-auto mt-1.5">
+                Paste your course syllabus to automatically turn units and topics into an interactive checklist with quick study notes.
+            </p>
+            <div class="mt-6 flex flex-wrap justify-center gap-3">
+                <button onclick="openImporterModal()" class="inline-flex items-center gap-2 bg-brand-600 hover:bg-brand-700 text-white text-sm font-medium px-5 py-2.5 rounded-xl shadow-sm transition-all cursor-pointer">
+                    <i data-lucide="sparkles" class="w-4 h-4"></i>
+                    Paste & Parse Syllabus
+                </button>
+                <button onclick="loadSampleDirectly('sql')" class="inline-flex items-center gap-2 bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 text-sm font-medium px-5 py-2.5 rounded-xl transition-all cursor-pointer">
+                    Load Sample Course
+                </button>
+            </div>
+        </div>
+
+        <!-- Active Dashboard Content -->
+        <div id="dashboardContent" class="hidden space-y-6">
+            
+            <!-- Course Header & Progress Overview Card -->
+            <section class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 sm:p-6">
+                <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-5 border-b border-slate-100">
+                    <div>
+                        <div class="flex items-center gap-2">
+                            <span class="text-xs font-semibold uppercase tracking-wider text-brand-600 bg-brand-50 px-2.5 py-0.5 rounded-full">Active Course</span>
+                            <span id="lastUpdatedBadge" class="text-xs text-slate-400">Synced</span>
+                        </div>
+                        <h2 id="courseTitleDisplay" class="text-xl sm:text-2xl font-bold text-slate-900 mt-1.5">Course Title</h2>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-2">
+                        <button id="addUnitBtn" class="inline-flex items-center gap-1.5 text-sm font-medium text-slate-700 bg-slate-100 hover:bg-slate-200/80 px-3.5 py-2 rounded-xl transition-colors cursor-pointer">
+                            <i data-lucide="folder-plus" class="w-4 h-4 text-slate-600"></i>
+                            Add Unit
+                        </button>
+                        <button id="deleteCourseBtn" class="inline-flex items-center gap-1.5 text-sm font-medium text-rose-600 bg-rose-50 hover:bg-rose-100 px-3.5 py-2 rounded-xl transition-colors cursor-pointer" title="Delete this course">
+                            <i data-lucide="trash-2" class="w-4 h-4"></i>
+                            <span class="hidden sm:inline">Delete</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Metrics & Master Progress Bar -->
+                <div class="pt-5 grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
+                    <div class="lg:col-span-7 space-y-2.5">
+                        <div class="flex items-end justify-between">
+                            <div>
+                                <span class="text-sm font-medium text-slate-600">Overall Syllabus Mastery</span>
+                            </div>
+                            <span id="overallPercentText" class="text-2xl font-bold text-brand-600">0%</span>
+                        </div>
+                        <div class="w-full h-3 bg-slate-100 rounded-full overflow-hidden">
+                            <div id="overallProgressBar" class="h-full bg-gradient-to-r from-brand-500 to-emerald-500 rounded-full transition-all duration-500" style="width: 0%"></div>
+                        </div>
+                        <p id="encouragementText" class="text-xs text-slate-500">Check off topics as you master them and add quick notes for exam revision.</p>
+                    </div>
+
+                    <div class="lg:col-span-5 grid grid-cols-3 gap-3">
+                        <div class="bg-slate-50 rounded-xl p-3 border border-slate-100 text-center">
+                            <div id="statCompleted" class="text-lg sm:text-xl font-bold text-emerald-600">0</div>
+                            <div class="text-xs font-medium text-slate-500 mt-0.5">Completed</div>
+                        </div>
+                        <div class="bg-slate-50 rounded-xl p-3 border border-slate-100 text-center">
+                            <div id="statRemaining" class="text-lg sm:text-xl font-bold text-slate-800">0</div>
+                            <div class="text-xs font-medium text-slate-500 mt-0.5">Remaining</div>
+                        </div>
+                        <div class="bg-slate-50 rounded-xl p-3 border border-slate-100 text-center">
+                            <div id="statNotes" class="text-lg sm:text-xl font-bold text-brand-600">0</div>
+                            <div class="text-xs font-medium text-slate-500 mt-0.5">With Notes</div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Search & Filter Controls -->
+            <section class="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+                <!-- Filter Pills -->
+                <div class="flex items-center gap-1.5 bg-white p-1 rounded-xl border border-slate-200 shadow-sm overflow-x-auto">
+                    <button data-filter="all" class="filter-btn active px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-all bg-brand-600 text-white cursor-pointer whitespace-nowrap">
+                        All Topics
+                    </button>
+                    <button data-filter="pending" class="filter-btn px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-all text-slate-600 hover:bg-slate-100 cursor-pointer whitespace-nowrap">
+                        Pending
+                    </button>
+                    <button data-filter="completed" class="filter-btn px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-all text-slate-600 hover:bg-slate-100 cursor-pointer whitespace-nowrap">
+                        Completed
+                    </button>
+                    <button data-filter="notes" class="filter-btn px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-all text-slate-600 hover:bg-slate-100 cursor-pointer whitespace-nowrap">
+                        Has Notes
+                    </button>
+                </div>
+
+                <!-- Search Input -->
+                <div class="relative flex-1 sm:max-w-xs">
+                    <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
+                    <input type="text" id="searchInput" placeholder="Search topics or notes..." class="w-full bg-white border border-slate-200 rounded-xl pl-9 pr-8 py-2 text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-brand-500 shadow-sm">
+                    <button id="clearSearchBtn" class="hidden text-slate-400 hover:text-slate-600 absolute right-2.5 top-1/2 -translate-y-1/2 cursor-pointer">
+                        <i data-lucide="x" class="w-4 h-4"></i>
+                    </button>
+                </div>
+            </section>
+
+            <!-- Units / Modules Container -->
+            <section id="unitsContainer" class="space-y-4">
+                <!-- Dynamically rendered Unit Cards -->
+            </section>
+
+            <!-- No Filter Results Message -->
+            <div id="noFilterResults" class="hidden bg-white rounded-2xl border border-slate-200 p-10 text-center">
+                <i data-lucide="filter-x" class="w-8 h-8 text-slate-400 mx-auto mb-2"></i>
+                <h3 class="text-base font-semibold text-slate-800">No matching topics found</h3>
+                <p class="text-sm text-slate-500 mt-1">Try clearing your search query or switching the active filter.</p>
+                <button onclick="resetFilters()" class="mt-4 text-sm font-medium text-brand-600 hover:text-brand-700 cursor-pointer">Reset Filters</button>
+            </div>
+        </div>
+    </main>
+
+    <!-- MODAL 1: Syllabus Importer & Parser -->
+    <div id="importerModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4 overflow-y-auto">
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-xl max-w-2xl w-full overflow-hidden my-8 animate-fade-in">
+            <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
+                <div class="flex items-center gap-2">
+                    <div class="w-8 h-8 rounded-lg bg-brand-50 text-brand-600 flex items-center justify-center">
+                        <i data-lucide="wand-2" class="w-4 h-4"></i>
+                    </div>
+                    <div>
+                        <h3 class="font-bold text-slate-900">Import & Parse Syllabus</h3>
+                        <p class="text-xs text-slate-500">Convert raw syllabus text into an interactive checklist</p>
+                    </div>
+                </div>
+                <button onclick="closeImporterModal()" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 cursor-pointer">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <div class="p-6 space-y-4">
+                <!-- Sample Loaders -->
+                <div class="flex flex-wrap items-center justify-between gap-2 bg-slate-50 p-3 rounded-xl border border-slate-200/80">
+                    <span class="text-xs font-medium text-slate-600">Need a quick example? Load a sample syllabus:</span>
+                    <div class="flex items-center gap-2">
+                        <button type="button" onclick="fillSampleText('sql')" class="text-xs font-medium bg-white hover:bg-brand-50 text-brand-600 border border-slate-200 px-2.5 py-1 rounded-lg transition-colors cursor-pointer">
+                            SQL Data Transformation
+                        </button>
+                        <button type="button" onclick="fillSampleText('se')" class="text-xs font-medium bg-white hover:bg-brand-50 text-brand-600 border border-slate-200 px-2.5 py-1 rounded-lg transition-colors cursor-pointer">
+                            Software Engineering
+                        </button>
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1.5">Course Name</label>
+                    <input type="text" id="importCourseTitle" placeholder="e.g., CS302: Database Management Systems" class="w-full border border-slate-300 rounded-xl px-3.5 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-brand-500">
+                </div>
+
+                <div>
+                    <div class="flex items-center justify-between mb-1.5">
+                        <label class="block text-xs font-semibold text-slate-700 uppercase tracking-wider">Raw Syllabus Content</label>
+                        <span class="text-[11px] text-slate-400">Supports "Unit 1:", "Module 1:", bullets, or comma-separated topics</span>
+                    </div>
+                    <textarea id="importRawText" rows="8" placeholder="Paste your syllabus here...&#10;&#10;Example:&#10;Unit 1: Introduction to Relational Databases&#10;- Entity-Relationship (ER) Model&#10;- Relational Algebra & Keys&#10;- Normalization (1NF, 2NF, 3NF, BCNF)&#10;&#10;Unit 2: Advanced SQL & Query Optimization&#10;- Joins, Subqueries & Common Table Expressions (CTEs)&#10;- Window Functions & Indexing" class="w-full border border-slate-300 rounded-xl p-3.5 text-sm text-slate-800 font-mono focus:outline-none focus:ring-2 focus:ring-brand-500 leading-relaxed"></textarea>
+                </div>
+            </div>
+
+            <div class="px-6 py-4 bg-slate-50 border-t border-slate-100 flex items-center justify-end gap-3">
+                <button onclick="closeImporterModal()" class="px-4 py-2 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-200/70 transition-colors cursor-pointer">
+                    Cancel
+                </button>
+                <button id="parseAndCreateBtn" class="inline-flex items-center gap-2 bg-brand-600 hover:bg-brand-700 text-white text-sm font-medium px-5 py-2 rounded-xl shadow-sm transition-all cursor-pointer">
+                    <i data-lucide="check-circle-2" class="w-4 h-4"></i>
+                    Generate Study Tracker
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL 2: Add Custom Unit / Topic Modal -->
+    <div id="customItemModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4">
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-xl max-w-md w-full overflow-hidden">
+            <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
+                <h3 id="customModalTitle" class="font-bold text-slate-900">Add New Unit</h3>
+                <button onclick="closeCustomModal()" class="p-1 rounded-lg text-slate-400 hover:text-slate-600 cursor-pointer">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+            <div class="p-6 space-y-4">
+                <div>
+                    <label id="customInputLabel" class="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1.5">Unit Title</label>
+                    <input type="text" id="customItemInput" placeholder="e.g., Unit 5: Transaction Management" class="w-full border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-brand-500">
+                </div>
+            </div>
+            <div class="px-6 py-3.5 bg-slate-50 border-t border-slate-100 flex justify-end gap-2">
+                <button onclick="closeCustomModal()" class="px-4 py-2 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-200/70 cursor-pointer">Cancel</button>
+                <button id="saveCustomItemBtn" class="px-4 py-2 rounded-xl text-sm font-medium bg-brand-600 hover:bg-brand-700 text-white shadow-sm cursor-pointer">Save</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL 3: Confirm Delete Modal (No window.confirm used!) -->
+    <div id="confirmDeleteModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4">
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-xl max-w-sm w-full p-6 text-center">
+            <div class="w-12 h-12 rounded-full bg-rose-50 text-rose-600 flex items-center justify-center mx-auto mb-3">
+                <i data-lucide="alert-triangle" class="w-6 h-6"></i>
+            </div>
+            <h3 class="text-lg font-bold text-slate-900">Delete Course?</h3>
+            <p class="text-sm text-slate-500 mt-1">This will permanently remove this syllabus and all your quick notes from your database.</p>
+            <div class="mt-6 flex items-center justify-center gap-3">
+                <button onclick="closeDeleteModal()" class="flex-1 py-2 px-4 rounded-xl text-sm font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 transition-colors cursor-pointer">Cancel</button>
+                <button id="confirmDeleteActionBtn" class="flex-1 py-2 px-4 rounded-xl text-sm font-medium text-white bg-rose-600 hover:bg-rose-700 transition-colors cursor-pointer">Delete</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast Notification Container -->
+    <div id="toastContainer" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+    <!-- Supabase & Application Script -->
+    <script type="module">
+        import { supabase } from './supabase-config.js';
+
+        // QuickStudy uses Supabase Auth + PostgreSQL.
+        let currentUser = null;
+        let courses = [];
+        let activeCourseId = null;
+        let currentFilter = 'all';
+        let searchQuery = '';
+        let openNotesMap = {};
+        let collapsedUnitsMap = {};
+        let noteSaveTimers = {};
+        let customModalContext = { type: 'unit', unitId: null };
+
+        const SAMPLES = {
+            sql: {
+                title: "Data Transformation using SQL",
+                raw: `Unit 1: SQL Foundations & Data Retrieval
+- SELECT, DISTINCT, WHERE filtering & logical operators
+- Sorting results with ORDER BY & pagination (LIMIT/OFFSET)
+- Pattern matching with LIKE, ILIKE, and Regular Expressions
+- Handling NULL values with COALESCE and NULLIF
+
+Unit 2: Joins, Set Operations & Subqueries
+- INNER, LEFT, RIGHT, and FULL OUTER Joins
+- Self-Joins & Cross Joins for hierarchical data
+- Combining datasets with UNION, INTERSECT, and EXCEPT
+- Correlated vs. Non-correlated Subqueries & EXISTS
+
+Unit 3: Aggregations & Window Functions
+- GROUP BY, HAVING & standard aggregate functions
+- Window framing: OVER, PARTITION BY, and ORDER BY
+- Ranking functions: ROW_NUMBER(), RANK(), and DENSE_RANK()
+- Analytic functions: LAG(), LEAD(), FIRST_VALUE(), and running totals
+
+Unit 4: Data Cleaning, CTEs & Schema Design
+- Common Table Expressions (CTEs) & Recursive CTEs
+- String manipulation, Date/Time extraction & Type Casting (CAST)
+- Conditional logic with CASE WHEN statements
+- Views, Materialized Views & Query Execution Plans (EXPLAIN)`
+            },
+            se: {
+                title: "Software Engineering & Agile Systems",
+                raw: `Module 1: SDLC & Agile Methodologies
+- Waterfall vs. Iterative & Incremental Models
+- Agile Manifesto, Scrum Roles, Sprints & Ceremonies
+- Kanban boards, WIP limits & Lean software principles
+
+Module 2: Requirements Engineering & System Modeling
+- Functional vs. Non-Functional Requirements (NFRs)
+- User Stories, Acceptance Criteria & Backlog Grooming
+- UML Diagrams: Use Case, Class, Sequence & State Machines
+
+Module 3: Software Architecture & Design Patterns
+- Monolithic, Microservices & Event-Driven Architectures
+- SOLID Design Principles & Clean Code practices
+- Creational, Structural & Behavioral Design Patterns
+
+Module 4: Testing, CI/CD & DevOps
+- Unit Testing, Integration Testing & Test-Driven Development (TDD)
+- Git branching strategies & Code Review workflows
+- Continuous Integration & Continuous Deployment (CI/CD) pipelines`
+            }
+        };
+
+        async function initApp() {
+            lucide.createIcons();
+            setupEventListeners();
+            updateSyncStatus('syncing', 'Checking your QuickStudy session...');
+
+            const { data: { session }, error } = await supabase.auth.getSession();
+            if (error) {
+                console.error('Authentication check failed:', error);
+                window.location.replace('login.html');
+                return;
+            }
+            if (!session?.user) {
+                window.location.replace('login.html');
+                return;
+            }
+
+            currentUser = session.user;
+            document.body.style.visibility = 'visible';
+            document.getElementById('mainWorkspace').classList.remove('hidden');
+            document.getElementById('signOutBtn').classList.remove('hidden');
+            document.getElementById('userIdDisplay').textContent = currentUser.email || currentUser.id;
+            updateSyncStatus('connected', 'Connected to Supabase • Auto-saving changes');
+            await loadUserCourses(currentUser.id);
+
+            supabase.auth.onAuthStateChange((_event, newSession) => {
+                if (!newSession?.user) window.location.replace('login.html');
+            });
+        }
+
+        async function loadUserCourses(userId) {
+            updateSyncStatus('syncing', 'Loading your courses...');
+            const { data, error } = await supabase
+                .from('courses')
+                .select('id,title,created_at,updated_at,units(id,title,position,topics(id,title,completed,note,position))')
+                .eq('user_id', userId)
+                .order('updated_at', { ascending: false });
+            if (error) {
+                console.error('Supabase load error:', error);
+                updateSyncStatus('error', 'Could not load courses');
+                showToast(`Database error: ${error.message}`, 'error');
+                return;
+            }
+            courses = (data || []).map(row => ({
+                id: row.id,
+                title: row.title,
+                createdAt: row.created_at ? new Date(row.created_at).getTime() : Date.now(),
+                updatedAt: row.updated_at ? new Date(row.updated_at).getTime() : Date.now(),
+                units: (row.units || []).sort((a,b) => (a.position || 0) - (b.position || 0)).map(unit => ({
+                    id: unit.id, title: unit.title,
+                    topics: (unit.topics || []).sort((a,b) => (a.position || 0) - (b.position || 0)).map(topic => ({
+                        id: topic.id, title: topic.title, completed: !!topic.completed, note: topic.note || ''
+                    }))
+                }))
+            }));
+            if (!activeCourseId || !courses.some(c => c.id === activeCourseId)) activeCourseId = courses[0]?.id || null;
+            renderApp();
+            updateSyncStatus('connected', 'All changes synced with Supabase');
+        }
+
+        // Save a course and its child records into the three relational tables.
+        async function saveCourseToSupabase(courseObj) {
+            if (!currentUser || !courseObj) return false;
+            updateSyncStatus('syncing', 'Saving changes...');
+            try {
+                const now = new Date().toISOString();
+                courseObj.updatedAt = Date.now();
+                const { error: courseError } = await supabase.from('courses').upsert({
+                    id: courseObj.id, user_id: currentUser.id, title: courseObj.title,
+                    created_at: new Date(courseObj.createdAt || Date.now()).toISOString(), updated_at: now
+                });
+                if (courseError) throw courseError;
+
+                const units = courseObj.units || [];
+                const { data: oldUnits, error: oldUnitsError } = await supabase.from('units').select('id').eq('course_id', courseObj.id);
+                if (oldUnitsError) throw oldUnitsError;
+                const unitIds = units.map(u => u.id);
+                const removedUnitIds = (oldUnits || []).map(u => u.id).filter(id => !unitIds.includes(id));
+                if (removedUnitIds.length) {
+                    const { error } = await supabase.from('units').delete().in('id', removedUnitIds);
+                    if (error) throw error;
+                }
+                for (let i = 0; i < units.length; i++) {
+                    const unit = units[i];
+                    const { error } = await supabase.from('units').upsert({ id: unit.id, course_id: courseObj.id, title: unit.title, position: i });
+                    if (error) throw error;
+                    const topics = unit.topics || [];
+                    const { data: oldTopics, error: oldTopicsError } = await supabase.from('topics').select('id').eq('unit_id', unit.id);
+                    if (oldTopicsError) throw oldTopicsError;
+                    const topicIds = topics.map(t => t.id);
+                    const removedTopicIds = (oldTopics || []).map(t => t.id).filter(id => !topicIds.includes(id));
+                    if (removedTopicIds.length) {
+                        const { error: deleteError } = await supabase.from('topics').delete().in('id', removedTopicIds);
+                        if (deleteError) throw deleteError;
+                    }
+                    if (topics.length) {
+                        const rows = topics.map((topic, index) => ({
+                            id: topic.id, unit_id: unit.id, title: topic.title,
+                            completed: !!topic.completed, note: topic.note || '', position: index
+                        }));
+                        const { error: topicError } = await supabase.from('topics').upsert(rows);
+                        if (topicError) throw topicError;
+                    }
+                }
+                if (!courses.some(c => c.id === courseObj.id)) courses.unshift(courseObj);
+                updateSyncStatus('connected', 'All changes saved to Supabase');
+                return true;
+            } catch (err) {
+                console.error('Supabase save error:', err);
+                updateSyncStatus('error', 'Failed to save changes');
+                showToast(`Could not save: ${err.message || 'Check your connection and table policies.'}`, 'error');
+                return false;
+            }
+        }
+
+        async function deleteCourseFromSupabase(courseId) {
+            if (!currentUser || !courseId) return;
+            updateSyncStatus('syncing', 'Deleting course...');
+            const { error } = await supabase.from('courses').delete().eq('id', courseId);
+            if (error) {
+                console.error('Supabase delete error:', error);
+                showToast(`Failed to delete: ${error.message}`, 'error');
+                updateSyncStatus('error', 'Delete failed');
+                return;
+            }
+            courses = courses.filter(c => c.id !== courseId);
+            activeCourseId = courses[0]?.id || null;
+            renderApp();
+            updateSyncStatus('connected', 'Course deleted from Supabase');
+            showToast('Course deleted successfully.', 'info');
+        }
+
+        // ------------------------------------------------------------------
+        // 3. SYLLABUS PARSER ENGINE
+        // ------------------------------------------------------------------
+        function generateId(prefix = 'id') {
+            return crypto.randomUUID();
+        }
+
+        function parseRawSyllabus(rawText) {
+            const lines = rawText.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+            const units = [];
+            let currentUnit = null;
+
+            // Regex to detect Unit/Module/Chapter headers
+            const headerRegex = /^(unit|module|chapter|part|section|week)\s*[\dIVXivx]+[:.\-\s]+(.+)$/i;
+            const numberedHeaderRegex = /^(\d+)[.)]\s+([A-Z][^,]{3,})$/;
+
+            for (const line of lines) {
+                const headerMatch = line.match(headerRegex);
+                const isExplicitHeader = headerMatch || (line.endsWith(':') && line.length < 75 && !line.startsWith('-'));
+
+                if (isExplicitHeader) {
+                    const cleanTitle = line.replace(/:$/, '').trim();
+                    currentUnit = {
+                        id: generateId('unit'),
+                        title: cleanTitle,
+                        topics: []
+                    };
+                    units.push(currentUnit);
+                } else {
+                    // Ensure a default unit exists if user pasted topics without a unit header
+                    if (!currentUnit) {
+                        currentUnit = {
+                            id: generateId('unit'),
+                            title: "Unit 1: Core Syllabus Topics",
+                            topics: []
+                        };
+                        units.push(currentUnit);
+                    }
+
+                    // Clean leading bullets or numbering
+                    let cleanedLine = line.replace(/^[-*•▪◦‣]\s*/, '').replace(/^\d+[.)]\s*/, '').trim();
+                    if (!cleanedLine) continue;
+
+                    // If line has multiple semicolon-separated topics, split them; otherwise keep intact
+                    const subItems = cleanedLine.includes(';')
+                        ? cleanedLine.split(';').map(s => s.trim()).filter(Boolean)
+                        : [cleanedLine];
+
+                    for (const topicText of subItems) {
+                        currentUnit.topics.push({
+                            id: generateId('topic'),
+                            title: topicText,
+                            completed: false,
+                            note: ''
+                        });
+                    }
+                }
+            }
+
+            // Filter out empty units if any
+            return units.filter(u => u.topics.length > 0);
+        }
+
+        async function createCourseFromRaw(title, rawText, isSilent = false) {
+            const parsedUnits = parseRawSyllabus(rawText);
+            if (parsedUnits.length === 0) {
+                showToast('Could not detect any topics. Please add lines of text.', 'error');
+                return false;
+            }
+
+            const newCourse = {
+                id: generateId('course'),
+                title: title.trim() || 'Untitled Syllabus',
+                createdAt: Date.now(),
+                updatedAt: Date.now(),
+                units: parsedUnits
+            };
+
+            activeCourseId = newCourse.id;
+            const saved = await saveCourseToSupabase(newCourse);
+            if (!saved) return false;
+            renderApp();
+            if (!isSilent) {
+                showToast(`Imported "${newCourse.title}" (${parsedUnits.length} units)!`, 'success');
+            }
+            return true;
+        }
+
+        // ------------------------------------------------------------------
+        // 4. UI RENDERING & STATE UPDATES
+        // ------------------------------------------------------------------
+        function getActiveCourse() {
+            return courses.find(c => c.id === activeCourseId) || null;
+        }
+
+        function renderApp() {
+            document.getElementById('loadingState').classList.add('hidden');
+            renderCourseSelector();
+
+            const course = getActiveCourse();
+            if (!course) {
+                document.getElementById('emptyState').classList.remove('hidden');
+                document.getElementById('dashboardContent').classList.add('hidden');
+                lucide.createIcons();
+                return;
+            }
+
+            document.getElementById('emptyState').classList.add('hidden');
+            document.getElementById('dashboardContent').classList.remove('hidden');
+
+            document.getElementById('courseTitleDisplay').textContent = course.title;
+            updateDashboardStats(course);
+            renderUnitsList(course);
+            lucide.createIcons();
+        }
+
+        function renderCourseSelector() {
+            const select = document.getElementById('courseSelect');
+            if (courses.length === 0) {
+                select.innerHTML = `<option value="">No courses yet</option>`;
+                return;
+            }
+            select.innerHTML = courses.map(c => `
+                <option value="${c.id}" ${c.id === activeCourseId ? 'selected' : ''}>
+                    ${escapeHtml(c.title)}
+                </option>
+            `).join('');
+        }
+
+        function updateDashboardStats(course) {
+            let totalTopics = 0;
+            let completedTopics = 0;
+            let notesCount = 0;
+
+            (course.units || []).forEach(unit => {
+                (unit.topics || []).forEach(topic => {
+                    totalTopics++;
+                    if (topic.completed) completedTopics++;
+                    if (topic.note && topic.note.trim().length > 0) notesCount++;
+                });
+            });
+
+            const remaining = totalTopics - completedTopics;
+            const percent = totalTopics === 0 ? 0 : Math.round((completedTopics / totalTopics) * 100);
+
+            document.getElementById('overallPercentText').textContent = `${percent}%`;
+            document.getElementById('overallProgressBar').style.width = `${percent}%`;
+            document.getElementById('statCompleted').textContent = completedTopics;
+            document.getElementById('statRemaining').textContent = remaining;
+            document.getElementById('statNotes').textContent = notesCount;
+
+            const encouragement = document.getElementById('encouragementText');
+            if (totalTopics === 0) {
+                encouragement.textContent = "Add topics to start tracking your progress.";
+            } else if (percent === 100) {
+                encouragement.textContent = "🎉 Incredible! You've completed 100% of this syllabus!";
+            } else if (percent >= 50) {
+                encouragement.textContent = `Great momentum! Only ${remaining} topic${remaining === 1 ? '' : 's'} left to master.`;
+            } else {
+                encouragement.textContent = "Check off topics as you master them and add quick notes for revision.";
+            }
+        }
+
+        function renderUnitsList(course) {
+            const container = document.getElementById('unitsContainer');
+            const noResults = document.getElementById('noFilterResults');
+            const query = searchQuery.toLowerCase().trim();
+
+            let visibleTopicsTotal = 0;
+            let html = '';
+
+            (course.units || []).forEach((unit) => {
+                const allUnitTopics = unit.topics || [];
+                const unitCompleted = allUnitTopics.filter(t => t.completed).length;
+                const unitTotal = allUnitTopics.length;
+                const unitPercent = unitTotal === 0 ? 0 : Math.round((unitCompleted / unitTotal) * 100);
+
+                // Filter topics inside this unit
+                const filteredTopics = allUnitTopics.filter(topic => {
+                    // Status filter
+                    if (currentFilter === 'pending' && topic.completed) return false;
+                    if (currentFilter === 'completed' && !topic.completed) return false;
+                    if (currentFilter === 'notes' && (!topic.note || topic.note.trim() === '')) return false;
+
+                    // Search query filter
+                    if (query) {
+                        const matchTitle = topic.title.toLowerCase().includes(query);
+                        const matchNote = (topic.note || '').toLowerCase().includes(query);
+                        const matchUnit = unit.title.toLowerCase().includes(query);
+                        if (!matchTitle && !matchNote && !matchUnit) return false;
+                    }
+                    return true;
+                });
+
+                // Hide unit card if filter/search yields 0 topics in it (unless no filters active)
+                if (filteredTopics.length === 0 && (currentFilter !== 'all' || query !== '')) {
+                    return;
+                }
+
+                visibleTopicsTotal += filteredTopics.length;
+                const isCollapsed = !!collapsedUnitsMap[unit.id];
+
+                html += `
+                <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden transition-all">
+                    <!-- Unit Card Header -->
+                    <div class="px-5 py-4 bg-slate-50/70 border-b ${isCollapsed ? 'border-transparent' : 'border-slate-100'} flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <div class="flex items-start sm:items-center gap-3 flex-1 cursor-pointer select-none" onclick="toggleUnitCollapse('${unit.id}')">
+                            <button type="button" class="mt-0.5 sm:mt-0 p-1 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-200/60 transition-colors">
+                                <i data-lucide="${isCollapsed ? 'chevron-right' : 'chevron-down'}" class="w-4 h-4"></i>
+                            </button>
+                            <div class="flex-1 min-w-0">
+                                <div class="flex items-center gap-2 flex-wrap">
+                                    <h3 class="font-bold text-slate-900 text-base">${escapeHtml(unit.title)}</h3>
+                                    ${unitPercent === 100 && unitTotal > 0 ? `<span class="inline-flex items-center gap-1 text-[11px] font-semibold bg-emerald-50 text-emerald-700 px-2 py-0.5 rounded-full border border-emerald-200/60"><i data-lucide="check" class="w-3 h-3"></i> Done</span>` : ''}
+                                </div>
+                                <div class="flex items-center gap-3 mt-1.5">
+                                    <div class="w-28 sm:w-36 h-1.5 bg-slate-200 rounded-full overflow-hidden">
+                                        <div class="h-full ${unitPercent === 100 ? 'bg-emerald-500' : 'bg-brand-500'} rounded-full transition-all duration-300" style="width: ${unitPercent}%"></div>
+                                    </div>
+                                    <span class="text-xs font-medium text-slate-500">${unitCompleted}/${unitTotal} (${unitPercent}%)</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="flex items-center gap-1.5 self-end sm:self-center">
+                            <button type="button" onclick="openAddTopicModal('${unit.id}')" class="inline-flex items-center gap-1 text-xs font-medium text-brand-600 hover:bg-brand-50 px-2.5 py-1.5 rounded-lg transition-colors cursor-pointer">
+                                <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+                                Add Topic
+                            </button>
+                            <button type="button" onclick="deleteUnit('${unit.id}')" class="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors cursor-pointer" title="Delete Unit">
+                                <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Topics Checklist -->
+                    <div class="${isCollapsed ? 'hidden' : 'divide-y divide-slate-100'}">
+                        ${filteredTopics.length === 0 ? `
+                            <div class="p-6 text-center text-sm text-slate-400">
+                                No topics in this unit yet. Click "+ Add Topic" above.
+                            </div>
+                        ` : filteredTopics.map(topic => renderTopicRow(unit.id, topic)).join('')}
+                    </div>
+                </div>
+                `;
+            });
+
+            container.innerHTML = html;
+
+            if (visibleTopicsTotal === 0 && (course.units || []).length > 0 && (currentFilter !== 'all' || query !== '')) {
+                noResults.classList.remove('hidden');
+            } else {
+                noResults.classList.add('hidden');
+            }
+        }
+
+        function renderTopicRow(unitId, topic) {
+            const hasNote = topic.note && topic.note.trim().length > 0;
+            const isNoteOpen = !!openNotesMap[topic.id] || (searchQuery && hasNote && topic.note.toLowerCase().includes(searchQuery.toLowerCase()));
+
+            return `
+            <div class="p-4 sm:px-5 transition-colors ${topic.completed ? 'bg-slate-50/50' : 'hover:bg-slate-50/60'}">
+                <div class="flex items-start justify-between gap-3">
+                    <!-- Checkbox & Topic Label -->
+                    <label class="flex items-start gap-3.5 cursor-pointer flex-1 select-none group pt-0.5">
+                        <div class="relative flex items-center justify-center mt-0.5">
+                            <input type="checkbox" ${topic.completed ? 'checked' : ''} onchange="toggleTopicComplete('${unitId}', '${topic.id}')" class="peer sr-only">
+                            <div class="w-5 h-5 rounded-md border-2 transition-all flex items-center justify-center ${topic.completed ? 'bg-emerald-500 border-emerald-500 text-white' : 'border-slate-300 bg-white group-hover:border-brand-500'}">
+                                <i data-lucide="check" class="w-3.5 h-3.5 stroke-[3] ${topic.completed ? 'opacity-100 scale-100' : 'opacity-0 scale-75'} transition-all"></i>
+                            </div>
+                        </div>
+                        <span class="text-sm sm:text-[15px] leading-snug transition-all ${topic.completed ? 'line-through text-slate-400' : 'text-slate-800 font-medium'}">
+                            ${escapeHtml(topic.title)}
+                        </span>
+                    </label>
+
+                    <!-- Action Controls (Quick Note Toggle & Delete) -->
+                    <div class="flex items-center gap-1.5 shrink-0">
+                        <button type="button" onclick="toggleNoteDrawer('${topic.id}')" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium transition-all cursor-pointer ${hasNote ? 'bg-brand-50 text-brand-700 border border-brand-200/70 hover:bg-brand-100/70' : 'text-slate-500 hover:text-slate-800 hover:bg-slate-100 border border-transparent'}">
+                            <i data-lucide="${hasNote ? 'file-text' : 'notebook-pen'}" class="w-3.5 h-3.5"></i>
+                            <span>${hasNote ? 'Notes' : 'Add Note'}</span>
+                        </button>
+                        <button type="button" onclick="deleteTopic('${unitId}', '${topic.id}')" class="p-1.5 rounded-lg text-slate-300 hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer" title="Remove topic">
+                            <i data-lucide="x" class="w-3.5 h-3.5"></i>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Expandable Quick Notes Box -->
+                <div id="noteDrawer_${topic.id}" class="${isNoteOpen ? 'block' : 'hidden'} mt-3 pl-8 sm:pl-9">
+                    <div class="bg-amber-50/40 border border-amber-200/80 rounded-xl p-3 focus-within:ring-2 focus-within:ring-brand-500/30 focus-within:border-brand-400 transition-all">
+                        <div class="flex items-center justify-between mb-1.5">
+                            <span class="text-[11px] font-semibold uppercase tracking-wider text-amber-800/70 flex items-center gap-1">
+                                <i data-lucide="sticky-note" class="w-3 h-3"></i>
+                                Quick Study Notes & Key Takeaways
+                            </span>
+                            <span id="noteStatus_${topic.id}" class="text-[11px] font-medium text-emerald-600">
+                                ${hasNote ? 'Saved' : 'Auto-saves as you type'}
+                            </span>
+                        </div>
+                        <textarea 
+                            rows="2" 
+                            oninput="handleNoteInput('${unitId}', '${topic.id}', this.value)"
+                            placeholder="Write formulas, definitions, code snippets, or exam reminders here..."
+                            class="w-full bg-transparent text-sm text-slate-800 placeholder-slate-400 focus:outline-none resize-y leading-relaxed"
+                        >${escapeHtml(topic.note || '')}</textarea>
+                    </div>
+                </div>
+            </div>
+            `;
+        }
+
+        // ------------------------------------------------------------------
+        // 5. INTERACTIVE ACTIONS (Exposed globally for inline handlers)
+        // ------------------------------------------------------------------
+        window.toggleTopicComplete = async function(unitId, topicId) {
+            const course = getActiveCourse();
+            if (!course) return;
+
+            const unit = course.units.find(u => u.id === unitId);
+            if (!unit) return;
+
+            const topic = unit.topics.find(t => t.id === topicId);
+            if (!topic) return;
+
+            topic.completed = !topic.completed;
+            renderApp(); // Instant optimistic UI update
+            await saveCourseToSupabase(course);
+        };
+
+        window.toggleNoteDrawer = function(topicId) {
+            openNotesMap[topicId] = !openNotesMap[topicId];
+            const drawer = document.getElementById(`noteDrawer_${topicId}`);
+            if (drawer) {
+                drawer.classList.toggle('hidden');
+                if (!drawer.classList.contains('hidden')) {
+                    const textarea = drawer.querySelector('textarea');
+                    if (textarea) textarea.focus();
+                }
+            }
+        };
+
+        window.handleNoteInput = function(unitId, topicId, value) {
+            const course = getActiveCourse();
+            if (!course) return;
+
+            const unit = course.units.find(u => u.id === unitId);
+            const topic = unit?.topics.find(t => t.id === topicId);
+            if (!topic) return;
+
+            topic.note = value;
+            openNotesMap[topicId] = true;
+
+            // Update stats counter smoothly
+            updateDashboardStats(course);
+
+            const statusEl = document.getElementById(`noteStatus_${topicId}`);
+            if (statusEl) {
+                statusEl.textContent = 'Saving...';
+                statusEl.className = 'text-[11px] font-medium text-amber-600';
+            }
+
+            // Debounce Supabase writes so typing feels instant and efficient
+            clearTimeout(noteSaveTimers[topicId]);
+            noteSaveTimers[topicId] = setTimeout(async () => {
+                await saveCourseToSupabase(course);
+                const updatedStatusEl = document.getElementById(`noteStatus_${topicId}`);
+                if (updatedStatusEl) {
+                    updatedStatusEl.textContent = '✓ Saved';
+                    updatedStatusEl.className = 'text-[11px] font-medium text-emerald-600';
+                }
+            }, 650);
+        };
+
+        window.toggleUnitCollapse = function(unitId) {
+            collapsedUnitsMap[unitId] = !collapsedUnitsMap[unitId];
+            renderApp();
+        };
+
+        window.deleteTopic = async function(unitId, topicId) {
+            const course = getActiveCourse();
+            if (!course) return;
+            const unit = course.units.find(u => u.id === unitId);
+            if (!unit) return;
+
+            unit.topics = unit.topics.filter(t => t.id !== topicId);
+            renderApp();
+            await saveCourseToSupabase(course);
+            showToast('Topic removed.', 'info');
+        };
+
+        window.deleteUnit = async function(unitId) {
+            const course = getActiveCourse();
+            if (!course) return;
+            course.units = course.units.filter(u => u.id !== unitId);
+            renderApp();
+            await saveCourseToSupabase(course);
+            showToast('Unit removed.', 'info');
+        };
+
+        // Modal Controls
+        window.openImporterModal = function() {
+            const modal = document.getElementById('importerModal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+            document.getElementById('importCourseTitle').focus();
+        };
+
+        window.closeImporterModal = function() {
+            const modal = document.getElementById('importerModal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        };
+
+        window.fillSampleText = function(key) {
+            const sample = SAMPLES[key];
+            if (!sample) return;
+            document.getElementById('importCourseTitle').value = sample.title;
+            document.getElementById('importRawText').value = sample.raw;
+        };
+
+        window.loadSampleDirectly = async function(key) {
+            const sample = SAMPLES[key];
+            if (!sample) return;
+            await createCourseFromRaw(sample.title, sample.raw);
+        };
+
+        window.openAddTopicModal = function(unitId) {
+            customModalContext = { type: 'topic', unitId };
+            document.getElementById('customModalTitle').textContent = 'Add New Topic';
+            document.getElementById('customInputLabel').textContent = 'Topic Name';
+            const input = document.getElementById('customItemInput');
+            input.placeholder = 'e.g., ACID Properties & Isolation Levels';
+            input.value = '';
+            const modal = document.getElementById('customItemModal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+            input.focus();
+        };
+
+        window.closeCustomModal = function() {
+            const modal = document.getElementById('customItemModal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        };
+
+        window.closeDeleteModal = function() {
+            const modal = document.getElementById('confirmDeleteModal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        };
+
+        window.resetFilters = function() {
+            currentFilter = 'all';
+            searchQuery = '';
+            document.getElementById('searchInput').value = '';
+            document.getElementById('clearSearchBtn').classList.add('hidden');
+            document.querySelectorAll('.filter-btn').forEach(btn => {
+                const isAll = btn.dataset.filter === 'all';
+                btn.className = `filter-btn px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-all cursor-pointer whitespace-nowrap ${isAll ? 'bg-brand-600 text-white' : 'text-slate-600 hover:bg-slate-100'}`;
+            });
+            renderApp();
+        };
+
+        // ------------------------------------------------------------------
+        // 6. EVENT LISTENERS & HELPERS
+        // ------------------------------------------------------------------
+        function setupEventListeners() {
+            document.getElementById('signOutBtn').addEventListener('click', async () => {
+                const { error } = await supabase.auth.signOut();
+                if (error) showToast(error.message, 'error');
+                else window.location.replace('login.html');
+            });
+
+            // Course dropdown change
+            document.getElementById('courseSelect').addEventListener('change', (e) => {
+                activeCourseId = e.target.value;
+                renderApp();
+            });
+
+            // Open Importer Modal
+            document.getElementById('openImporterBtn').addEventListener('click', openImporterModal);
+
+            // Parse & Generate Course Button
+            document.getElementById('parseAndCreateBtn').addEventListener('click', async () => {
+                const title = document.getElementById('importCourseTitle').value;
+                const raw = document.getElementById('importRawText').value;
+                if (!raw.trim()) {
+                    showToast('Please paste your syllabus text first.', 'error');
+                    return;
+                }
+                const success = await createCourseFromRaw(title, raw);
+                if (success) {
+                    document.getElementById('importCourseTitle').value = '';
+                    document.getElementById('importRawText').value = '';
+                    closeImporterModal();
+                }
+            });
+
+            // Add Unit Button
+            document.getElementById('addUnitBtn').addEventListener('click', () => {
+                customModalContext = { type: 'unit', unitId: null };
+                document.getElementById('customModalTitle').textContent = 'Add New Syllabus Unit';
+                document.getElementById('customInputLabel').textContent = 'Unit / Module Title';
+                const input = document.getElementById('customItemInput');
+                input.placeholder = 'e.g., Unit 5: Distributed Databases';
+                input.value = '';
+                const modal = document.getElementById('customItemModal');
+                modal.classList.remove('hidden');
+                modal.classList.add('flex');
+                input.focus();
+            });
+
+            // Save Custom Unit/Topic
+            document.getElementById('saveCustomItemBtn').addEventListener('click', async () => {
+                const val = document.getElementById('customItemInput').value.trim();
+                if (!val) return;
+                const course = getActiveCourse();
+                if (!course) return;
+
+                if (customModalContext.type === 'unit') {
+                    course.units.push({
+                        id: generateId('unit'),
+                        title: val,
+                        topics: []
+                    });
+                } else if (customModalContext.type === 'topic') {
+                    const unit = course.units.find(u => u.id === customModalContext.unitId);
+                    if (unit) {
+                        unit.topics.push({
+                            id: generateId('topic'),
+                            title: val,
+                            completed: false,
+                            note: ''
+                        });
+                    }
+                }
+                closeCustomModal();
+                renderApp();
+                await saveCourseToSupabase(course);
+                showToast(`Added "${val}"`, 'success');
+            });
+
+            // Enter key inside Custom Modal
+            document.getElementById('customItemInput').addEventListener('keydown', (e) => {
+                if (e.key === 'Enter') {
+                    document.getElementById('saveCustomItemBtn').click();
+                }
+            });
+
+            // Delete Course Modal Trigger
+            document.getElementById('deleteCourseBtn').addEventListener('click', () => {
+                const modal = document.getElementById('confirmDeleteModal');
+                modal.classList.remove('hidden');
+                modal.classList.add('flex');
+            });
+
+            document.getElementById('confirmDeleteActionBtn').addEventListener('click', async () => {
+                closeDeleteModal();
+                if (activeCourseId) {
+                    const toDelete = activeCourseId;
+                    activeCourseId = null;
+                    await deleteCourseFromSupabase(toDelete);
+                }
+            });
+
+            // Filter Pills
+            document.querySelectorAll('.filter-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    currentFilter = btn.dataset.filter;
+                    document.querySelectorAll('.filter-btn').forEach(b => {
+                        const active = b.dataset.filter === currentFilter;
+                        b.className = `filter-btn px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-all cursor-pointer whitespace-nowrap ${active ? 'bg-brand-600 text-white' : 'text-slate-600 hover:bg-slate-100'}`;
+                    });
+                    renderApp();
+                });
+            });
+
+            // Search Input
+            const searchInput = document.getElementById('searchInput');
+            const clearSearchBtn = document.getElementById('clearSearchBtn');
+            searchInput.addEventListener('input', (e) => {
+                searchQuery = e.target.value;
+                clearSearchBtn.classList.toggle('hidden', searchQuery.length === 0);
+                renderApp();
+            });
+
+            clearSearchBtn.addEventListener('click', () => {
+                searchQuery = '';
+                searchInput.value = '';
+                clearSearchBtn.classList.add('hidden');
+                renderApp();
+            });
+        }
+
+        function updateSyncStatus(state, text) {
+            const dot = document.getElementById('syncDot');
+            const label = document.getElementById('syncText');
+            label.textContent = text;
+            if (state === 'connected') {
+                dot.className = 'w-2 h-2 rounded-full bg-emerald-500';
+            } else if (state === 'syncing') {
+                dot.className = 'w-2 h-2 rounded-full bg-brand-500 animate-ping';
+            } else {
+                dot.className = 'w-2 h-2 rounded-full bg-rose-500';
+            }
+        }
+
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toastContainer');
+            const toast = document.createElement('div');
+            const colors = {
+                success: 'bg-slate-900 text-white border-slate-700',
+                error: 'bg-rose-600 text-white border-rose-500',
+                info: 'bg-slate-800 text-white border-slate-700'
+            };
+            toast.className = `pointer-events-auto flex items-center gap-2.5 px-4 py-2.5 rounded-xl shadow-lg border text-sm font-medium transition-all duration-300 ${colors[type] || colors.info}`;
+            toast.textContent = message;
+            container.appendChild(toast);
+            setTimeout(() => {
+                toast.classList.add('opacity-0', 'translate-y-2');
+                setTimeout(() => toast.remove(), 300);
+            }, 3000);
+        }
+
+        function escapeHtml(str) {
+            if (!str) return '';
+            return String(str)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#039;');
+        }
+
+        // Start Application on Window Load
+        window.addEventListener('DOMContentLoaded', initApp);
+    </script>
+</body>
+</html>

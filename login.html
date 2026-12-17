@@ -1,0 +1,413 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>QuickStudy | Login</title>
+
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', 'sans-serif'] },
+          colors: {
+            brand: {
+              50: '#eef2ff',
+              100: '#e0e7ff',
+              500: '#6366f1',
+              600: '#4f46e5',
+              700: '#4338ca'
+            }
+          }
+        }
+      }
+    };
+  </script>
+</head>
+
+<body class="min-h-screen bg-slate-50 text-slate-800 font-sans flex items-center justify-center px-4 py-10">
+
+  <main class="w-full max-w-md">
+
+    <div class="text-center mb-7">
+      <div class="mx-auto w-14 h-14 rounded-2xl bg-brand-600 text-white flex items-center justify-center shadow-sm">
+        <span class="text-2xl font-bold">Q</span>
+      </div>
+
+      <h1 class="text-3xl font-bold text-slate-900 mt-4">QuickStudy</h1>
+
+      <p class="text-sm text-slate-500 mt-2">
+        Your syllabus, progress and notes — all in one place.
+      </p>
+    </div>
+
+    <section class="bg-white border border-slate-200 rounded-2xl shadow-sm p-6 sm:p-8">
+
+      <h2 id="formTitle" class="text-xl font-semibold text-slate-900">
+        Welcome back
+      </h2>
+
+      <p id="formDescription" class="text-sm text-slate-500 mt-1 mb-6">
+        Sign in to open your study dashboard.
+      </p>
+
+      <form id="authForm" class="space-y-4">
+
+        <div id="nameContainer" class="hidden">
+          <label for="fullName" class="block text-sm font-medium text-slate-700 mb-1.5">
+            Full name
+          </label>
+
+          <input
+            id="fullName"
+            type="text"
+            autocomplete="name"
+            class="w-full border border-slate-300 rounded-xl px-3.5 py-3 text-sm outline-none focus:ring-2 focus:ring-brand-500"
+            placeholder="Enter your name"
+          >
+        </div>
+
+        <div>
+          <label for="email" class="block text-sm font-medium text-slate-700 mb-1.5">
+            Email address
+          </label>
+
+          <input
+            id="email"
+            type="email"
+            autocomplete="email"
+            required
+            class="w-full border border-slate-300 rounded-xl px-3.5 py-3 text-sm outline-none focus:ring-2 focus:ring-brand-500"
+            placeholder="you@example.com"
+          >
+        </div>
+
+        <div>
+          <label for="password" class="block text-sm font-medium text-slate-700 mb-1.5">
+            Password
+          </label>
+
+          <input
+            id="password"
+            type="password"
+            autocomplete="current-password"
+            minlength="6"
+            required
+            class="w-full border border-slate-300 rounded-xl px-3.5 py-3 text-sm outline-none focus:ring-2 focus:ring-brand-500"
+            placeholder="Minimum 6 characters"
+          >
+        </div>
+
+        <button
+          id="submitBtn"
+          type="submit"
+          class="w-full bg-brand-600 hover:bg-brand-700 text-white rounded-xl py-3 text-sm font-semibold transition-colors"
+        >
+          Sign In
+        </button>
+
+      </form>
+
+      <div class="relative my-5">
+        <div class="absolute inset-0 flex items-center">
+          <div class="w-full border-t border-slate-200"></div>
+        </div>
+
+        <div class="relative flex justify-center">
+          <span class="bg-white px-3 text-xs text-slate-400">
+            OR
+          </span>
+        </div>
+      </div>
+
+      <button
+        id="switchBtn"
+        type="button"
+        class="w-full border border-slate-300 hover:bg-slate-50 text-slate-700 rounded-xl py-3 text-sm font-semibold"
+      >
+        Create an account
+      </button>
+
+      <p
+        id="authMessage"
+        class="text-sm mt-4 text-center text-slate-500"
+        role="status"
+        aria-live="polite"
+      >
+        Enter your email and password to continue.
+      </p>
+
+    </section>
+
+    <p class="text-center text-xs text-slate-400 mt-6">
+      QuickStudy • Study smarter, stay organized.
+    </p>
+
+  </main>
+
+  <script type="module">
+
+    // SUPABASE CONNECTION
+    import { supabase } from './supabase-config.js';
+
+    const authForm = document.getElementById('authForm');
+
+    const nameContainer = document.getElementById('nameContainer');
+    const fullNameInput = document.getElementById('fullName');
+
+    const emailInput = document.getElementById('email');
+    const passwordInput = document.getElementById('password');
+
+    const submitBtn = document.getElementById('submitBtn');
+    const switchBtn = document.getElementById('switchBtn');
+
+    const message = document.getElementById('authMessage');
+    const formTitle = document.getElementById('formTitle');
+    const formDescription = document.getElementById('formDescription');
+
+    let isSignUp = false;
+    let isProcessing = false;
+
+    // DISPLAY MESSAGES
+    function showMessage(text, isError = false) {
+      message.textContent = text;
+
+      message.className = isError
+        ? 'text-sm mt-4 text-center text-rose-600'
+        : 'text-sm mt-4 text-center text-slate-500';
+    }
+
+    // SWITCH BETWEEN LOGIN AND REGISTRATION
+    switchBtn.addEventListener('click', () => {
+
+      isSignUp = !isSignUp;
+
+      authForm.reset();
+
+      if (isSignUp) {
+
+        formTitle.textContent = 'Create your account';
+
+        formDescription.textContent =
+          'Register to start using QuickStudy.';
+
+        submitBtn.textContent = 'Create Account';
+
+        switchBtn.textContent = 'Already have an account? Sign In';
+
+        nameContainer.classList.remove('hidden');
+
+        fullNameInput.required = true;
+
+        passwordInput.autocomplete = 'new-password';
+
+        showMessage('Enter your details to create your account.');
+
+      } else {
+
+        formTitle.textContent = 'Welcome back';
+
+        formDescription.textContent =
+          'Sign in to open your study dashboard.';
+
+        submitBtn.textContent = 'Sign In';
+
+        switchBtn.textContent = 'Create an account';
+
+        nameContainer.classList.add('hidden');
+
+        fullNameInput.required = false;
+
+        passwordInput.autocomplete = 'current-password';
+
+        showMessage('Enter your email and password to continue.');
+      }
+
+    });
+
+    // REDIRECT TO DASHBOARD
+    function openDashboard() {
+      window.location.replace('./index.html');
+    }
+
+    // CHECK EXISTING LOGIN SESSION
+    async function checkSession() {
+
+      try {
+
+        const { data, error } = await supabase.auth.getSession();
+
+        if (error) {
+          showMessage(error.message, true);
+          return;
+        }
+
+        if (data.session) {
+          openDashboard();
+        }
+
+      } catch (error) {
+
+        showMessage(
+          error.message || 'Unable to check login session.',
+          true
+        );
+
+      }
+
+    }
+
+    // LOGIN OR CREATE ACCOUNT
+    authForm.addEventListener('submit', async (event) => {
+
+      event.preventDefault();
+
+      if (isProcessing) return;
+
+      const email = emailInput.value.trim();
+      const password = passwordInput.value;
+      const fullName = fullNameInput.value.trim();
+
+      if (!email || !password) {
+        showMessage('Please enter your email and password.', true);
+        return;
+      }
+
+      if (password.length < 6) {
+        showMessage('Password must contain at least 6 characters.', true);
+        return;
+      }
+
+      if (isSignUp && !fullName) {
+        showMessage('Please enter your full name.', true);
+        return;
+      }
+
+      isProcessing = true;
+      submitBtn.disabled = true;
+      switchBtn.disabled = true;
+
+      submitBtn.textContent = isSignUp
+        ? 'Creating account...'
+        : 'Signing in...';
+
+      try {
+
+        if (isSignUp) {
+
+          // CREATE NEW SUPABASE ACCOUNT
+          const { data, error } = await supabase.auth.signUp({
+
+            email: email,
+
+            password: password,
+
+            options: {
+              data: {
+                full_name: fullName
+              },
+
+              emailRedirectTo: window.location.href.split('?')[0]
+            }
+
+          });
+
+          if (error) throw error;
+
+          if (data.session) {
+
+            showMessage('Account created successfully. Opening dashboard...');
+
+            openDashboard();
+
+          } else {
+
+            showMessage(
+              'Account created successfully! Please check your email and confirm your account. Then return here and sign in.'
+            );
+
+            isSignUp = false;
+
+            formTitle.textContent = 'Welcome back';
+
+            formDescription.textContent =
+              'Confirm your email, then sign in.';
+
+            submitBtn.textContent = 'Sign In';
+
+            switchBtn.textContent = 'Create an account';
+
+            nameContainer.classList.add('hidden');
+
+            fullNameInput.required = false;
+
+            passwordInput.value = '';
+
+          }
+
+        } else {
+
+          // LOGIN EXISTING USER
+          const { data, error } =
+            await supabase.auth.signInWithPassword({
+
+              email: email,
+
+              password: password
+
+            });
+
+          if (error) throw error;
+
+          if (data.session) {
+
+            showMessage('Login successful. Opening dashboard...');
+
+            openDashboard();
+
+          } else {
+
+            showMessage(
+              'Login completed, but no session was returned. Please try again.',
+              true
+            );
+
+          }
+
+        }
+
+      } catch (error) {
+
+        console.error('Authentication error:', error);
+
+        showMessage(
+          error.message || 'Something went wrong. Please try again.',
+          true
+        );
+
+      } finally {
+
+        isProcessing = false;
+
+        submitBtn.disabled = false;
+        switchBtn.disabled = false;
+
+        submitBtn.textContent = isSignUp
+          ? 'Create Account'
+          : 'Sign In';
+
+      }
+
+    });
+
+    // INITIALIZE LOGIN PAGE
+    checkSession();
+
+  </script>
+
+</body>
+</html>
